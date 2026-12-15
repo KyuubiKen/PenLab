@@ -15,7 +15,7 @@ Pen Lab tracks the visible end of a pen and finds writing sounds in a video wher
 - Python 3.11 or 3.12
 - FFmpeg with H.264 and AAC support (`ffmpeg -version` must work in a terminal)
 - A phone that records 30 fps or higher
-- A pen with two bands of colored tape (optional but needed for the included tracker): bright green on the blunt end, royal blue farther down the barrel above the grip
+- A light-colored pen against a darker background (tape is optional: bright green on the blunt end and royal blue farther down make tracking more reliable)
 - A second person for a fair blind test (recommended)
 
 ## Step-by-Step
@@ -23,7 +23,7 @@ Pen Lab tracks the visible end of a pen and finds writing sounds in a video wher
 ### Step 1: Check your setup
 - [ ] Unzip the folder and open a terminal inside it
 - [ ] Run `python -m pip install -r requirements.txt` (use `python3` on macOS or Linux, `py` on Windows)
-- [ ] Run `python demo.py`
+- [ ] Run `python demo.py` and look for "All checks passed"
 *Why this matters:* the demo uses a synthetic clip, so a pass proves your tools work before you record anything.
 [Screenshot: terminal showing "Both bands detected in ..." and a path to demo-output/replay.html]
 
@@ -35,7 +35,7 @@ Pen Lab tracks the visible end of a pen and finds writing sounds in a video wher
 
 ### Step 3: Set up a fair trial
 - [ ] Have the writer pick a harmless invented phrase and a simple doodle, and save it privately
-- [ ] Tape the pen: green on the blunt end, blue farther down, at least 10 pixels apart on screen
+- [ ] Optional: tape the pen, green on the blunt end and blue farther down, at least 10 pixels apart on screen
 - [ ] Keep personal information out of frame and audio
 *Why this matters:* a hidden answer saved in advance is what separates a test from a story.
 
@@ -46,9 +46,9 @@ Pen Lab tracks the visible end of a pen and finds writing sounds in a video wher
 *Why this matters:* the sound is half the evidence, so background noise ruins it.
 
 ### Step 5: Run the tracker
-- [ ] `python penlab.py "my-video.mov" trial-01` (use a new output folder each run)
-- [ ] Open `trial-01/replay.html`
-- [ ] Check that both rings stay on their bands at the start, middle and end
+- [ ] `python penlab.py "my-video.mov"` (it finds the pen itself and makes a new `penlab-...` folder each run)
+- [ ] Open `check.jpg` first: the green ring must sit on the end of the pen in all 12 frames
+- [ ] If it is wrong, run `python penlab.py --pick "my-video.mov"`, click the pen end in `pick.html`, and run the command it prints, then open `replay.html`
 *Why this matters:* a high detection rate can still hide false matches, so confirm by eye.
 
 ### Step 6: Interpret, blind
@@ -68,14 +68,14 @@ Pen Lab tracks the visible end of a pen and finds writing sounds in a video wher
 - Giving feedback ("you're close") between guesses. Save guess 1 untouched.
 - Trusting a high detection rate without watching the rings.
 - Counting hand-drawn replay letters as results.
-- Reusing an output folder. The tool refuses to overwrite one.
+- Skipping `check.jpg`. A high tracked percentage can still mean the wrong object.
 - Background colors that match the tape.
 
 ## Troubleshooting
 - **Symptom:** "Install FFmpeg and add it to PATH" → install FFmpeg, reopen the terminal, check `ffmpeg -version`.
 - **Symptom:** `pip install` runs for many minutes and shows a compiler (clang) → it is building a package from source. Stop it and run `python -m pip install --only-binary=:all: -r requirements.txt` to force prebuilt wheels. This fixed it on an Intel Mac.
-- **Symptom:** low detection rate or blank coordinates → better lighting, remove competing colors, make sure both bands face the camera.
-- **Symptom:** rings jump to the wrong object → fix lighting. The two hue centers are 60 and 115 in `penlab.py`.
+- **Symptom:** "Could not find the pen automatically" → run `--pick` and use the `--start` command it prints.
+- **Symptom:** tracking lost or the ring jumps to the wrong object → better lighting, plainer background, tape, or a new `--start` from a moment where the pen is clear. With tape, the hue centers are 60 and 115 in `penlab.py`.
 - **Symptom:** "No audio decoded" → the clip has no audio track. Motion still works.
 - **Symptom:** output folder error → use a new folder name.
 
@@ -86,7 +86,7 @@ Pen Lab tracks the visible end of a pen and finds writing sounds in a video wher
 - **Blind test:** the reviewer does not know the answer until the guess is saved.
 
 ## Sources
-- Pen Lab package and README (this repo)
+- Pen Lab package and README (this repo). The plain-pen tracker was tested on synthetic clips only.
 - HW-Spy: Handwriting Inference by Tracing Pen-Tail Movements (2025), cited in the original ChatGPT thread, not re-verified by me
 - "Towards a General Video-based Keystroke Inference Attack," USENIX Security 2023, cited in the same thread, not re-verified by me
 - I don't know of any independent test showing this works on a silent, handheld clip.

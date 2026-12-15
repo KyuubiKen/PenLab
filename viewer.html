@@ -5,11 +5,11 @@ h1{letter-spacing:-1px;margin:0}p{color:#c1d1da}section{display:flex;gap:12px;fl
 #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:contain}#plot{display:block;width:100%;background:#f2f7fb;border-radius:12px}
 button,select{color:white;background:#213848;border:1px solid #4d6977;padding:8px;border-radius:8px;cursor:pointer}button:hover{border-color:#70efc0}input{accent-color:#70efc0}#seek{width:100%}output,strong{color:#70efc0}#sounds{display:flex;gap:6px;flex-wrap:wrap}
 </style>
-<h1>Pen Lab</h1><p>Check that the rings follow both tape bands. The plot uses a fixed frame of reference. Blue marks likely sound intervals, and gray shows quieter movement.</p>
+<h1>Pen Lab</h1><p>Check that the green ring stays on the pen end (and the blue ring on the second tape band, or the rough pen direction when no tape is used). The plot uses a fixed frame of reference. Blue marks likely sound intervals, and gray shows quieter movement.</p>
 <section><article><video id="v" playsinline preload="auto" src="data:video/mp4;base64,MOVIE_DATA"></video><canvas id="overlay"></canvas></article><article><canvas id="plot" width="740" height="550"></canvas></article></section>
 <input id="seek" type="range" aria-label="Time" min="0" value="0"><section><button id="play">Play</button><button id="back">−1 frame</button><button id="next">+1 frame</button><select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select><output id="time"></output></section>
 <p><label>Distance from green band <input id="dist" type="range" min=0 max=6 step=".1" value=0> <output id="factor"></output></label> &nbsp; <label><input type=checkbox id="flip"> Mirror horizontally</label> &nbsp; <label><input id="all" type=checkbox> Full history</label></p>
-<p>0 follows green. 1 follows blue. Larger values extend the line toward the hidden tip in units of band spacing. Perspective and tilt can distort the result. The default history covers three seconds.</p>
+<p>0 follows green (the pen end). 1 follows blue (second band, or a rough direction guess without tape). Larger values extend the line toward the hidden tip in units of band spacing. Perspective and tilt can distort the result. The default history covers three seconds.</p>
 <strong>Jump to a possible stroke</strong><p id="sounds"></p>
 <script>
 const D=/*DATA*/,el=id=>document.getElementById(id),v=el('v'),seek=el('seek'),o=el('overlay'),a=o.getContext('2d'),b=el('plot').getContext('2d'),N=D.points.length;

@@ -1,0 +1,5 @@
+penlab-*/
+demo-output/
+pick.html
+__pycache__/
+*.pyc

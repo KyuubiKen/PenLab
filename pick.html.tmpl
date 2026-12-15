@@ -1,0 +1,17 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pen Lab | Pick the pen end</title>
+<style>body{background:#101e28;color:#f1f8fc;font:16px/1.5 system-ui;margin:3% auto;width:min(94%,900px)}h1{margin:0;letter-spacing:-1px}img{max-width:100%;cursor:crosshair;display:block;border:1px solid #4d6977}
+button{color:white;background:#213848;border:1px solid #4d6977;padding:8px 12px;border-radius:8px;cursor:pointer;margin:6px 6px 6px 0}code{display:block;background:#0a141b;color:#70efc0;padding:12px;border-radius:8px;word-break:break-all;margin:10px 0}</style>
+<h1>Pick the pen end</h1>
+<p>Step through the frames, choose one where the pen is clearly visible, and click the very end of the pen that stays in view. Then copy the command below.</p>
+<div id=btns></div><div style="position:relative"><img id=img alt="Video frame"><canvas id=dot style="position:absolute;left:0;top:0;pointer-events:none"></canvas></div>
+<code id=cmd>Click the pen end to get your command.</code><button id=copy>Copy command</button>
+<script>
+const F=/*FRAMES*/,MOVIE=MOVIE_NAME,img=document.getElementById('img'),dot=document.getElementById('dot');let cur=0,last=null;
+F.forEach(([t],i)=>{const b=document.createElement('button');b.textContent=t+' s';b.onclick=()=>{cur=i;show()};document.getElementById('btns').append(b)});
+function show(){img.src='data:image/jpeg;base64,'+F[cur][1];last=null;document.getElementById('cmd').textContent='Click the pen end to get your command.'}
+img.onload=()=>{dot.width=img.clientWidth;dot.height=img.clientHeight;dot.getContext('2d').clearRect(0,0,dot.width,dot.height)};
+img.onclick=e=>{const r=img.getBoundingClientRect(),x=(e.clientX-r.left)*img.naturalWidth/r.width,y=(e.clientY-r.top)*img.naturalHeight/r.height,t=F[cur][0];
+ const c=dot.getContext('2d');c.clearRect(0,0,dot.width,dot.height);c.beginPath();c.arc(e.clientX-r.left,e.clientY-r.top,14,0,7);c.lineWidth=3;c.strokeStyle='#58ff90';c.stroke();
+ last='python penlab.py "'+MOVIE+'" --start '+Math.round(x)+','+Math.round(y)+','+t;document.getElementById('cmd').textContent=last};
+document.getElementById('copy').onclick=()=>{if(last)navigator.clipboard.writeText(last)};show();
+</script></html>
