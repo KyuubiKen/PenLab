@@ -125,48 +125,83 @@ def find_seed(video, end):
     return (*first[1], first[2])
 
 
+def pen_feature(frame):
+    """Emphasize a light, neutral barrel against darker and warmer surroundings."""
+    blue, _, red = cv.split(frame)
+    warm = cv.subtract(cv.subtract(red, blue), 8)
+    feature = cv.subtract(cv.subtract(blue, 70), cv.multiply(warm, 3))
+    return cv.GaussianBlur(feature, (3, 3), 0)
+
+
+def match_end(padded, template, center, missed):
+    """Score only real image centers. Padding supplies context near an edge."""
+    half = template.shape[0] // 2
+    height, width = np.array(padded.shape) - 2 * half
+    x, y = center
+    radius = 45 if missed < 10 else 120
+    left, right = max(0, x - radius), min(width - 1, x + radius)
+    top, bottom = max(0, y - radius), min(height - 1, y + radius)
+    window = padded[top:bottom + 2*half + 1, left:right + 2*half + 1]
+    scores = 1.0 - cv.matchTemplate(window, template, cv.TM_SQDIFF_NORMED)
+    # Prefer shorter moves, relaxing the penalty after a tracking gap.
+    dy, dx = np.ogrid[top-y:bottom-y+1, left-x:right-x+1]
+    ranked = scores - 0.00004 * (dx*dx + dy*dy) / (missed + 1)
+    _, _, _, (u, v) = cv.minMaxLoc(ranked)
+    return (left + u, top + v), float(scores[v, u])
+
+
 def track_pen(video, seed, end='top'):
-    T, P = 20, 140
+    half = 23
     x0, y0, t0 = seed
     cap = cv.VideoCapture(str(video))
-    pos = np.array([x0, y0], float); tmpl = None; miss = 0
-    axis = np.array([0.0, 1.0]); rows = []; scores = []; i = 0
-    while True:
-        ok, f = cap.read()
-        if not ok: break
-        g = cv.GaussianBlur(cv.cvtColor(f, cv.COLOR_BGR2GRAY), (3, 3), 0)
-        gp = cv.copyMakeBorder(g, P, P, P, P, cv.BORDER_REPLICATE)
-        if i < round(t0 * FPS):
-            rows.append(np.full(4, np.nan)); i += 1; continue
-        x, y = int(round(pos[0])) + P, int(round(pos[1])) + P
-        if tmpl is None:
-            tmpl = gp[y - T:y + T + 1, x - T:x + T + 1].astype(np.float32)
-            score = 1.0
-        else:
-            R = 45 if miss < 10 else 120
-            win = gp[y - R - T:y + R + T + 1, x - R - T:x + R + T + 1].astype(np.float32)
-            res = np.nan_to_num(cv.matchTemplate(win, tmpl, cv.TM_CCOEFF_NORMED))
-            _, score, _, loc = cv.minMaxLoc(res)
-            if score >= 0.55:
-                pos = pos + (loc[0] - R, loc[1] - R)
-                x, y = int(round(pos[0])) + P, int(round(pos[1])) + P
-                if score > 0.8:
-                    tmpl = 0.92 * tmpl + 0.08 * gp[y - T:y + T + 1, x - T:x + T + 1].astype(np.float32)
-                miss = 0
+    width = int(cap.get(cv.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv.CAP_PROP_FRAME_HEIGHT))
+    if not (0 <= x0 < width and 0 <= y0 < height and np.isfinite(t0) and t0 >= 0):
+        cap.release()
+        raise SystemExit("Invalid pen start. Pick a point inside the video at a nonnegative time.")
+    pos = (min(round(x0), width - 1), min(round(y0), height - 1))
+    template = None
+    missed = 0
+    axis = np.array([0.0, 1.0])
+    rows, scores = [], []
+    first = round(t0 * FPS)
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok: break
+            if len(rows) < first:
+                rows.append(np.full(4, np.nan))
+                continue
+            padded = cv.copyMakeBorder(pen_feature(frame), half, half, half, half, cv.BORDER_REPLICATE)
+            if template is None:
+                # Keep the initial appearance fixed so a bad match cannot train the
+                # tracker to follow a hand, shadow or background object.
+                x, y = pos
+                template = padded[y:y+2*half+1, x:x+2*half+1].copy()
+                if template.std() < 4:
+                    raise SystemExit("Too little pen contrast at the start. Use --pick on a clearer frame.")
             else:
-                miss += 1
-        if miss == 0:
-            new = pen_direction(g, pos[0], pos[1], axis)
-            axis = 0.7 * axis + 0.3 * new; axis /= max(np.linalg.norm(axis), 1e-6)
-            rows.append(np.r_[pos, pos + 60 * axis]); scores.append(score)
-        else:
-            rows.append(np.full(4, np.nan))
-        i += 1
-    cap.release()
-    return np.array(rows), (float(np.mean(scores)) if scores else 0.0)
+                candidate, score = match_end(padded, template, pos, missed)
+                if not np.isfinite(score) or score < 0.50:
+                    missed += 1
+                    rows.append(np.full(4, np.nan))
+                    continue
+                pos = candidate
+                missed = 0
+                scores.append(score)
+            gray = cv.GaussianBlur(cv.cvtColor(frame, cv.COLOR_BGR2GRAY), (3, 3), 0)
+            new = pen_direction(gray, *pos, axis)
+            axis = 0.7 * axis + 0.3 * new
+            axis /= max(np.linalg.norm(axis), 1e-6)
+            # The second point is a direction guide, which can extend off screen.
+            rows.append(np.r_[pos, pos + 60 * axis])
+    finally:
+        cap.release()
+    if template is None:
+        raise SystemExit("No frame at the requested start time. Choose an earlier frame.")
+    return np.array(rows), (float(np.mean(scores)) if scores else None)
 
 
-# ---------- shared helpers ----------
 def intervals(scores, threshold):
     runs = find_objects(label(binary_closing(scores > threshold, iterations=1))[0])
     return [[round(s.start / FPS, 3), round(s.stop / FPS, 3)] for s, in runs if s.stop - s.start >= 2]
@@ -271,9 +306,11 @@ def analyze(src, dest=None, mode='auto', start=None, end='top', quiet=False):
         rate = valid.mean()
         if not quiet:
             what = "both tape bands" if used == 'tape' else "the pen end"
-            print(f"Mode: {used}. Followed {what} in {rate:.0%} of frames. {len(spans)} sound candidates.")
+            print(f"Mode: {used}. Candidate positions for {what} in {rate:.0%} of frames. {len(spans)} sound candidates.")
             if used == 'pen':
-                print(f"Match quality {quality:.2f} (above 0.8 is good, below 0.6 means check check.jpg carefully).")
+                if quality is not None:
+                    print(f"Mean template similarity on accepted matches: {quality:.2f}.")
+                print("Coverage and similarity cannot verify accuracy. Inspect the green ring in check.jpg.")
                 print("In pen mode the second ring is only a rough guess of the pen's direction.")
             if rate < 0.6: print("WARNING: tracking was lost for a lot of the clip. Open check.jpg before trusting anything.")
             if not audio.size: print("No audio decoded. Motion is still available.")

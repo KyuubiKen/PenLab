@@ -8,7 +8,7 @@ button,select{color:white;background:#213848;border:1px solid #4d6977;padding:8p
 <h1>Pen Lab</h1><p>Check that the green ring stays on the pen end (and the blue ring on the second tape band, or the rough pen direction when no tape is used). The plot uses a fixed frame of reference. Blue marks likely sound intervals, and gray shows quieter movement.</p>
 <section><article><video id="v" playsinline preload="auto" src="data:video/mp4;base64,MOVIE_DATA"></video><canvas id="overlay"></canvas></article><article><canvas id="plot" width="740" height="550"></canvas></article></section>
 <input id="seek" type="range" aria-label="Time" min="0" value="0"><section><button id="play">Play</button><button id="back">−1 frame</button><button id="next">+1 frame</button><select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select><output id="time"></output></section>
-<p><label>Distance from green band <input id="dist" type="range" min=0 max=6 step=".1" value=0> <output id="factor"></output></label> &nbsp; <label><input type=checkbox id="flip"> Mirror horizontally</label> &nbsp; <label><input id="all" type=checkbox> Full history</label></p>
+<p><label>Distance from green ring <input id="dist" type="range" min=0 max=6 step=".1" value=0> <output id="factor"></output></label> &nbsp; <label><input type=checkbox id="flip"> Mirror horizontally</label> &nbsp; <label><input id="all" type=checkbox> Full history</label></p>
 <p>0 follows green (the pen end). 1 follows blue (second band, or a rough direction guess without tape). Larger values extend the line toward the hidden tip in units of band spacing. Perspective and tilt can distort the result. The default history covers three seconds.</p>
 <strong>Jump to a possible stroke</strong><p id="sounds"></p>
 <script>
@@ -24,7 +24,7 @@ function fit(){
 function xy(i){let p=at(i);return p&&[370+(p[0]-box[0])*box[2]*(el('flip').checked?-1:1),240+(p[1]-box[1])*box[2]]}
 function ring(ctx,x,y,color){ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.lineWidth=5;ctx.strokeStyle='#152432';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke()}
 function draw(){
- const i=Math.min(N-1,Math.floor(v.currentTime*30+.001)),p=D.points[i];seek.value=i;el('time').textContent=v.currentTime.toFixed(2)+' s · '+(p?'bands detected':'tracking gap');el('factor').textContent=el('dist').value+'×';
+ const i=Math.min(N-1,Math.floor(v.currentTime*30+.001)),p=D.points[i];seek.value=i;el('time').textContent=v.currentTime.toFixed(2)+' s · '+(p?(D.mode==='tape'?'bands detected':'pen candidate'):'tracking gap');el('factor').textContent=el('dist').value+'×';
  a.clearRect(0,0,o.width,o.height);b.clearRect(0,0,740,550);
  if(p){ring(a,p[0],p[1],'#58ff90');ring(a,p[2],p[3],'#5ecaff');ring(b,...xy(i),'#00a67b')}
  for(let k=el('all').checked?1:Math.max(1,i-89);k<=i;k++){if(!D.points[k]||!D.points[k-1])continue;b.beginPath();b.moveTo(...xy(k-1));b.lineTo(...xy(k));b.strokeStyle=D.levels[k]>D.gate?'#2544c6':'#aabac6';b.lineWidth=3;b.stroke()}
