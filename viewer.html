@@ -1,0 +1,40 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pen Lab | Motion review</title>
+<style>
+*{box-sizing:border-box}body{background:#101e28;color:#f1f8fc;font:16px/1.5 system-ui;margin:3% auto;width:min(94%,1100px)}
+h1{letter-spacing:-1px;margin:0}p{color:#c1d1da}section{display:flex;gap:12px;flex-wrap:wrap;align-items:center}article{flex:1 1 300px;position:relative}video{width:100%;display:block;max-height:58vh;background:black}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:contain}#plot{display:block;width:100%;background:#f2f7fb;border-radius:12px}
+button,select{color:white;background:#213848;border:1px solid #4d6977;padding:8px;border-radius:8px;cursor:pointer}button:hover{border-color:#70efc0}input{accent-color:#70efc0}#seek{width:100%}output,strong{color:#70efc0}#sounds{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+<h1>Pen Lab</h1><p>Check that the rings follow both tape bands. The plot uses a fixed frame of reference. Blue marks likely sound intervals, and gray shows quieter movement.</p>
+<section><article><video id="v" playsinline preload="auto" src="data:video/mp4;base64,MOVIE_DATA"></video><canvas id="overlay"></canvas></article><article><canvas id="plot" width="740" height="550"></canvas></article></section>
+<input id="seek" type="range" aria-label="Time" min="0" value="0"><section><button id="play">Play</button><button id="back">−1 frame</button><button id="next">+1 frame</button><select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select><output id="time"></output></section>
+<p><label>Distance from green band <input id="dist" type="range" min=0 max=6 step=".1" value=0> <output id="factor"></output></label> &nbsp; <label><input type=checkbox id="flip"> Mirror horizontally</label> &nbsp; <label><input id="all" type=checkbox> Full history</label></p>
+<p>0 follows green. 1 follows blue. Larger values extend the line toward the hidden tip in units of band spacing. Perspective and tilt can distort the result. The default history covers three seconds.</p>
+<strong>Jump to a possible stroke</strong><p id="sounds"></p>
+<script>
+const D=/*DATA*/,el=id=>document.getElementById(id),v=el('v'),seek=el('seek'),o=el('overlay'),a=o.getContext('2d'),b=el('plot').getContext('2d'),N=D.points.length;
+seek.max=N-1;
+function at(i){const p=D.points[i],r=+el('dist').value;if(!p)return null;return [p[0]+r*(p[2]-p[0]),p[1]+r*(p[3]-p[1])]}
+let box=[0,0,1];
+function fit(){
+ let lo=Infinity,hi=-Infinity,top=Infinity,bot=-Infinity;
+ for(let i=0;i<N;i++){let p=at(i);if(!p)continue;lo=Math.min(lo,p[0]);hi=Math.max(hi,p[0]);top=Math.min(top,p[1]);bot=Math.max(bot,p[1])}
+ box=[(lo+hi)/2,(top+bot)/2,Math.min(680/Math.max(1,hi-lo),430/Math.max(1,bot-top))];draw()
+}
+function xy(i){let p=at(i);return p&&[370+(p[0]-box[0])*box[2]*(el('flip').checked?-1:1),240+(p[1]-box[1])*box[2]]}
+function ring(ctx,x,y,color){ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.lineWidth=5;ctx.strokeStyle='#152432';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke()}
+function draw(){
+ const i=Math.min(N-1,Math.floor(v.currentTime*30+.001)),p=D.points[i];seek.value=i;el('time').textContent=v.currentTime.toFixed(2)+' s · '+(p?'bands detected':'tracking gap');el('factor').textContent=el('dist').value+'×';
+ a.clearRect(0,0,o.width,o.height);b.clearRect(0,0,740,550);
+ if(p){ring(a,p[0],p[1],'#58ff90');ring(a,p[2],p[3],'#5ecaff');ring(b,...xy(i),'#00a67b')}
+ for(let k=el('all').checked?1:Math.max(1,i-89);k<=i;k++){if(!D.points[k]||!D.points[k-1])continue;b.beginPath();b.moveTo(...xy(k-1));b.lineTo(...xy(k));b.strokeStyle=D.levels[k]>D.gate?'#2544c6':'#aabac6';b.lineWidth=3;b.stroke()}
+ for(let j=0;j<N;j++){b.fillStyle=D.levels[j]>D.gate?'#2544c6':'#aabac6';b.fillRect(15+710*j/N,535,710/N+.4,-.45*D.levels[j])}
+ b.fillStyle='#038966';b.fillRect(15+710*i/N,482,4,58)
+}
+function jump(i){v.pause();v.currentTime=(Math.max(0,Math.min(N-1,i))+.02)/30;draw()}
+function init(){o.width=v.videoWidth;o.height=v.videoHeight;fit()}
+v.onloadedmetadata=init;if(v.readyState)init();v.onseeked=draw;v.onplay=()=>{el('play').textContent='Pause';function tick(){draw();if(!v.paused)requestAnimationFrame(tick)}tick()};v.onpause=()=>{el('play').textContent='Play';draw()};
+el('play').onclick=()=>v.paused?v.play():v.pause();el('back').onclick=()=>jump(+seek.value-1);el('next').onclick=()=>jump(+seek.value+1);seek.oninput=()=>jump(+seek.value);el('dist').oninput=fit;el('all').onchange=el('flip').onchange=draw;el('speed').onchange=e=>v.playbackRate=+e.target.value;
+for(let [l,r] of D.spans){let q=document.createElement('button');q.textContent=l.toFixed(2)+'–'+r.toFixed(2)+' s';q.onclick=()=>jump(Math.floor(l*30));el('sounds').append(q)}
+if(!D.spans.length)el('sounds').textContent='No sound intervals detected.';
+</script></html>

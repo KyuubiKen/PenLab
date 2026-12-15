@@ -1,0 +1,31 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pen motion • Replay</title>
+<style>
+*{box-sizing:border-box}body{background:#101820;color:#f6f9ff;margin:0;font:16px system-ui;--mint:#69f4ca}main{width:min(1150px,94%);margin:4vh auto}header,section,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between}h1{font-size:clamp(23px,4vw,34px);letter-spacing:-1px;margin:0}small,output{font:14px monospace;color:var(--mint)}section{margin:22px 0 14px}article{position:relative;flex:1;overflow:hidden;border-radius:18px;aspect-ratio:1.2;background:#182630}canvas,video{display:block;width:100%;height:100%}canvas{position:absolute;inset:0}#paper{background-color:#f6f8fb;background-image:radial-gradient(#cdd5df 1px,transparent 1px);background-size:18px 18px}b{position:absolute;left:4%;top:5%;background:#101820;padding:7px 13px;font-size:14px;border-radius:10px}#paper b{background:#f6f8fb;color:#182630}button,select{color:inherit;background:#21313f;border:1px solid #344450;padding:11px 15px;border-radius:10px;font:600 14px system-ui;cursor:pointer}button:hover,select:hover{border-color:var(--mint)}#play{background:var(--mint);color:#102028;min-width:92px}input{width:100%;margin:10px 0 16px;accent-color:var(--mint);cursor:pointer}nav{gap:8px}footer{margin-top:24px;border-top:1px solid #344450;padding-top:18px}p,details{color:#bccbd7;line-height:1.6;font-size:15px;margin:10px 0}summary{cursor:pointer;color:white}#mode{margin-left:auto}@media(max-width:700px){section{flex-direction:column;margin:12px 0}article{flex:none;width:min(100%,40vh)}main{margin:12px auto}button,select{padding:9px}#mode{margin-left:0}small{font-size:12px}}
+</style><main><header><h1>Pen motion</h1><small>original-recording.mov · 30 FPS</small></header>
+<section><article><video muted playsinline preload=auto id=v src="data:video/mp4;base64,VIDEO"></video><canvas width=720 height=600 id=overlay></canvas><b>Camera</b></article><article id=paper><canvas width=720 height=600 id=trace></canvas><b id=label>Motion trace</b></article></section>
+<header><output id=time></output><small id=frame></small></header>
+<input type=range min=0 value=60 step=1 aria-label="Video frame" id=seek>
+<nav><button id=play>▶ Play</button><button id=back aria-label="Previous frame">−1 frame</button><button id=next aria-label="Next frame">+1 frame</button><select id=speed aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><select id=mode aria-label="Trace duration"><option value=90>Last 3 seconds</option><option value=30>Last second</option><option value=1200>Full path so far</option></select><button id=save>Save trace PNG</button></nav>
+<footer><strong>What the marker follows</strong></footer>
+<p>The green marker follows the rounded end of the pen. The blue line includes movement between strokes. The tip and page are outside the shot, so the letters and drawing are unknown.</p>
+<details><summary>How the replay works</summary><p>Between 2.0 and 34.9 seconds, matching small patches of the white pen across frames gives an estimated position. A continuity check reduces sudden jumps, and smoothing reduces jitter. The trace keeps the camera’s orientation. Pen tilt, camera movement and background objects can distort it. The replay starts at 2 seconds. Drag back to see the opening.</p></details></main>
+<script>
+const points=DATA;
+const $=id=>document.getElementById(id),v=$('v'),s=$('seek'),m=$('mode'),a=$('overlay').getContext('2d'),b=$('trace').getContext('2d'),btn=$('play'),N=points.length;
+s.max=N-1;
+function dot(c,x,y,r){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#69f4ca';c.strokeStyle='#132330';c.lineWidth=4;c.fill();c.stroke()}
+function xy(i){let [x,y]=points[i];return [x*1.5+10,y*1.5-213]}
+function draw(){
+ let i=Math.min(N-1,Math.floor(v.currentTime*30+.001)),j=Math.min(i,1045),start=Math.max(61,j-m.value+1);
+ s.value=i;$('time').textContent=v.currentTime.toFixed(2)+' s / '+(N/30).toFixed(2)+' s';$('frame').textContent='FRAME '+(i+1)+' / '+N;
+ a.clearRect(0,0,720,600);b.clearRect(0,0,720,600);b.lineCap='round';b.lineWidth=5;
+ for(let k=start;k<=j;k++){b.strokeStyle='rgba(39,70,210,'+(m.value>1000?.68:1-.8*(j-k)/m.value)+')';b.beginPath();b.moveTo(...xy(k-1));b.lineTo(...xy(k));b.stroke()}
+ let q=points[i];$('label').textContent=q?'Motion trace':i<60?'Tracking begins at 2 s':'Tracking complete';
+ if(q){dot(a,...q,6);a.beginPath();a.arc(...q,23,0,7);a.strokeStyle='#69f4ca';a.lineWidth=4;a.stroke();dot(b,...xy(i),11)}
+}
+function jump(i){v.pause();v.currentTime=(Math.min(N-1,Math.max(0,i))+.05)/30;draw()}
+v.onloadedmetadata=()=>jump(60);if(v.readyState)jump(60);
+v.onseeked=draw;v.onpause=()=>{btn.textContent='▶ Play';draw()};v.onplay=()=>{btn.textContent='Ⅱ Pause';function loop(){draw();if(!v.paused)requestAnimationFrame(loop)}loop()};
+btn.onclick=()=>v.paused?v.play():v.pause();s.oninput=()=>jump(+s.value);$('next').onclick=()=>jump(+s.value+1);$('back').onclick=()=>jump(+s.value-1);$('speed').onchange=e=>v.playbackRate=+e.target.value;m.onchange=draw;
+$('save').onclick=()=>{let c=document.createElement('canvas');c.width=720;c.height=600;let ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,720,600);ctx.drawImage(b.canvas,0,0);let link=document.createElement('a');link.download='pen-motion-'+s.value+'.png';link.href=c.toDataURL();link.click()};draw()
+</script></html>
