@@ -31,7 +31,9 @@ Want to see it before installing anything? Open `sample.html` in a browser.
 ## Reading the results
 
 - `check.jpg` shows the tracked pen end on 12 frames. Always look at it first. A high percentage can still mean the tracker is following the wrong object.
-- The terminal prints the share of frames tracked and, for plain pens, a match quality (above 0.8 good, below 0.6 suspect) and a warning when tracking is lost for much of the clip.
+- The terminal reports the share of frames with candidate positions. For plain pens it also shows mean template similarity for accepted matches, excluding the starting frame and gaps. Both figures can be high while the tracker follows the wrong object. Check the green ring visually.
+- Plain-pen mode keeps a fixed image of the starting point. It emphasizes light, neutral colors, favors nearby matches and widens the search after repeated misses. If the pen rotates, changes brightness or disappears, gaps can occur. Pick a representative frame if needed. The green center stays inside the frame. The blue direction guide can extend beyond it.
+- To test gap recovery, boundary handling and invalid starts, run `python -m unittest test_tracking`. Run `python demo.py` separately for the synthetic accuracy checks.
 - In `replay.html`, play with slow motion and the sound buttons. Blue marks frames above an audio threshold, and the buttons group nearby peaks. Listen for scratching and exclude taps, speech and movement. The automatic intervals are starting points.
 - In plain-pen mode the second ring is only a rough guess of pen direction. Compare the trace at distances 0, 1 and larger, and treat shapes that change with distance as unreliable. With tape, a starting multiplier is the physical green-to-tip distance divided by green-to-blue distance. The estimate is green + multiplier x (blue - green). Perspective, grip changes and tilt can move it away from the real tip.
 - `measurements.csv` and `intervals.json` hold the numbers. Coordinates are in pixels on the resized video (720 px max side), right and down positive, at 30 fps. Audio is relative frame-to-frame sound activity on a 0 to 100 scale. It is not a probability.
